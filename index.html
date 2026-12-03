@@ -1,0 +1,268 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#ffffff">
+<title>NORA AI</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg:#ffffff;
+  --panel:#f9f9f9;
+  --text:#202123;
+  --muted:#777777;
+  --line:#e5e5e5;
+  --input:#f4f4f4;
+}
+body.dark {
+  color-scheme:dark;
+  --bg:#212121;
+  --panel:#171717;
+  --text:#ececec;
+  --muted:#a0a0a0;
+  --line:#383838;
+  --input:#303030;
+}
+* {box-sizing:border-box}
+body {
+  margin:0;
+  font-family:Arial,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  height:100dvh;
+  overflow:hidden;
+}
+.app {display:flex;height:100%}
+.sidebar {
+  width:260px;background:var(--panel);
+  border-right:1px solid var(--line);
+  padding:15px;display:flex;flex-direction:column;
+  transition:transform .2s;
+}
+.brand {font-size:23px;font-weight:bold;padding:12px 5px 22px}
+.brand span {font-weight:400}
+.side-btn {
+  border:0;background:transparent;color:var(--text);
+  text-align:left;padding:12px;border-radius:9px;
+  font-size:14px;cursor:pointer;
+}
+.side-btn:hover {background:var(--input)}
+.history {margin-top:25px;font-size:13px;color:var(--muted)}
+.history-item {padding:10px 8px;border-radius:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile {margin-top:auto;border-top:1px solid var(--line);padding:15px 5px;font-size:13px}
+.main {flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar {
+  height:58px;display:flex;align-items:center;
+  justify-content:space-between;padding:0 18px;
+}
+.topbar button,.icon-btn {
+  border:0;background:transparent;color:var(--text);
+  font-size:19px;cursor:pointer;padding:9px;border-radius:8px;
+}
+.topbar button:hover,.icon-btn:hover {background:var(--input)}
+.workspace {
+  flex:1;overflow:auto;display:flex;
+  flex-direction:column;align-items:center;
+  padding:25px 18px 12px;
+}
+.welcome {margin:auto 0;text-align:center;width:100%;max-width:720px}
+.welcome h1 {font-size:27px;font-weight:500;margin-bottom:30px}
+.suggestions {
+  display:grid;grid-template-columns:repeat(2,1fr);
+  gap:10px;margin-top:20px
+}
+.suggestion {
+  border:1px solid var(--line);border-radius:12px;
+  padding:14px;text-align:left;color:var(--text);
+  background:var(--bg);cursor:pointer;font-size:14px
+}
+.suggestion:hover {background:var(--input)}
+.messages {width:100%;max-width:760px}
+.message {padding:16px 0;line-height:1.6;white-space:pre-wrap}
+.message.user {text-align:right}
+.bubble {display:inline-block;text-align:left;padding:12px 16px;border-radius:18px;max-width:85%;background:var(--input)}
+.composer-wrap {width:100%;max-width:760px;padding:12px 18px 8px;margin:0 auto}
+.composer {
+  border:1px solid var(--line);border-radius:25px;
+  background:var(--input);padding:12px 14px;
+}
+textarea {
+  width:100%;resize:none;border:0;outline:0;
+  background:transparent;color:var(--text);
+  font:16px Arial;min-height:28px;max-height:130px;
+}
+.tools {display:flex;justify-content:space-between;align-items:center}
+.tools button {
+  border:0;background:transparent;color:var(--text);
+  padding:8px;cursor:pointer;font-size:17px
+}
+.send {
+  background:var(--text)!important;color:var(--bg)!important;
+  border-radius:50%;width:34px;height:34px
+}
+.footer {font-size:11px;color:var(--muted);text-align:center;padding:5px 10px 12px}
+.overlay {display:none}
+@media(max-width:650px) {
+  .sidebar {position:fixed;z-index:5;top:0;bottom:0;left:0;transform:translateX(-100%);width:275px}
+  .sidebar.open {transform:translateX(0)}
+  .overlay.show {display:block;position:fixed;inset:0;background:#0007;z-index:4}
+  .welcome h1 {font-size:23px}
+  .suggestion {font-size:12px;padding:12px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">NORA <span>AI</span></div>
+    <button class="side-btn" onclick="newChat()">＋ Nuevo chat</button>
+    <button class="side-btn" onclick="toggleTheme()">◐ Cambiar tema</button>
+    <div class="history">Recientes</div>
+    <div id="history"></div>
+    <div class="profile">NORA AI · Asistente personal</div>
+  </aside>
+  <div class="overlay" id="overlay" onclick="menu()"></div>
+  <main class="main">
+    <header class="topbar">
+      <button onclick="menu()">☰</button>
+      <button onclick="newChat()">＋ Nuevo chat</button>
+    </header>
+    <section class="workspace" id="workspace">
+      <div class="welcome" id="welcome">
+        <h1>¿En qué puedo ayudarte?</h1>
+        <div class="composer">
+          <textarea id="prompt" rows="1" placeholder="Preguntale lo que quieras a NORA..." onkeydown="handleKey(event)"></textarea>
+          <div class="tools">
+            <button title="Adjuntar archivo">＋</button>
+            <button class="send" onclick="sendMessage()">↑</button>
+          </div>
+        </div>
+        <div class="suggestions">
+          <button class="suggestion" onclick="suggest('Ayudame a aprender algo nuevo')">▤ Aprender algo nuevo</button>
+          <button class="suggestion" onclick="suggest('Ayudame a escribir un texto')">✎ Escribir</button>
+          <button class="suggestion" onclick="suggest('Ayudame a programar')">⌘ Programar</button>
+          <button class="suggestion" onclick="suggest('Dame ideas creativas')">✧ Crear ideas</button>
+        </div>
+      </div>
+      <div class="messages" id="messages"></div>
+    </section>
+    <div class="composer-wrap" id="bottomComposer" hidden>
+      <div class="composer">
+        <textarea id="promptBottom" rows="1" placeholder="Preguntale lo que quieras a NORA..." onkeydown="handleKey(event)"></textarea>
+        <div class="tools">
+          <button>＋</button>
+          <button class="send" onclick="sendMessage(true)">↑</button>
+        </div>
+      </div>
+    </div>
+    <div class="footer">NORA AI puede cometer errores. Verificá la información importante.</div>
+  </main>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+let chats = [];
+let current = [];
+function menu(){
+  $('sidebar').classList.toggle('open');
+  $('overlay').classList.toggle('show');
+}
+function toggleTheme(){
+  document.body.classList.toggle('dark');
+  localStorage.setItem('nora-theme',document.body.classList.contains('dark')?'dark':'light');
+}
+if(localStorage.getItem('nora-theme')==='dark')document.body.classList.add('dark');
+function suggest(text){$('prompt').value=text;sendMessage()}
+function handleKey(e){
+  if(e.key==='Enter'&&!e.shiftKey){
+    e.preventDefault();
+    sendMessage(e.target.id==='promptBottom');
+  }
+}
+// CONFIGURACIÓN DE NORA AI
+// Pegá aquí tu clave PUBLICABLE de Supabase (sb_publishable_...).
+// Nunca uses aquí la clave secret ni la clave de Gemini.
+const SUPABASE_URL = 'https://xkmkhyuldzgakqlzoczr.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'PEGAR_AQUI_TU_CLAVE_PUBLICABLE';
+
+async function sendMessage(bottom=false){
+  const input=$(bottom?'promptBottom':'prompt');
+  const text=input.value.trim();
+  if(!text)return;
+
+  if(SUPABASE_PUBLISHABLE_KEY === 'PEGAR_AQUI_TU_CLAVE_PUBLICABLE'){
+    alert('Falta configurar la clave PUBLICABLE de Supabase en index.html.');
+    return;
+  }
+
+  current.push(text);
+  const first=current.length===1;
+  if(first){
+    $('welcome').style.display='none';
+    $('bottomComposer').hidden=false;
+    addHistory(text);
+  }
+
+  const row=document.createElement('div');
+  row.className='message user';
+  const bubble=document.createElement('span');
+  bubble.className='bubble';
+  bubble.textContent=text;
+  row.appendChild(bubble);
+  $('messages').appendChild(row);
+  input.value='';
+
+  const answer=document.createElement('div');
+  answer.className='message';
+  answer.textContent='NORA está pensando...';
+  $('messages').appendChild(answer);
+  $('workspace').scrollTop=$('workspace').scrollHeight;
+
+  const sendButtons=document.querySelectorAll('.send');
+  sendButtons.forEach(button=>button.disabled=true);
+
+  try{
+    const response=await fetch(`${SUPABASE_URL}/functions/v1/nora-chat`,{
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json',
+        'apikey':SUPABASE_PUBLISHABLE_KEY,
+        'Authorization':`Bearer ${SUPABASE_PUBLISHABLE_KEY}`
+      },
+      body:JSON.stringify({message:text})
+    });
+
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok){
+      throw new Error(data.error || data.message || `Error del servidor (${response.status})`);
+    }
+    if(!data.answer){
+      throw new Error('El servidor respondió, pero no devolvió una respuesta válida.');
+    }
+    answer.textContent=data.answer;
+  }catch(error){
+    answer.textContent=`No pude conectarme con NORA AI. ${error.message}`;
+  }finally{
+    sendButtons.forEach(button=>button.disabled=false);
+    $('workspace').scrollTop=$('workspace').scrollHeight;
+  }
+}
+function addHistory(text){
+  const item=document.createElement('div');
+  item.className='history-item';
+  item.textContent=text;
+  $('history').prepend(item);
+}
+function newChat(){
+  current=[];
+  $('messages').innerHTML='';
+  $('welcome').style.display='block';
+  $('bottomComposer').hidden=true;
+  $('prompt').value='';
+  $('sidebar').classList.remove('open');
+  $('overlay').classList.remove('show');
+}
+</script>
+</body>
+</html>
